@@ -194,3 +194,22 @@ leaves room for a large model's slow answers; `timeoutMs` exists for the test.
   Before, the SDK sent the error's message to the client as a JSON-RPC error.
 - `npm run build` sets the executable bit on `dist/bin/*.js`. `tsc` does not, so
   `npx heim-mcp-eval` failed with `Permission denied` after `dist/` was deleted and rebuilt.
+
+## Eval: runs, other backends, the score gate (2026-12-08)
+
+- The gate has no threshold option. It fails when the run's mean is below the baseline's
+  lowest run. Rejected: a `--tolerance` flag, because nobody knows the right value before
+  measuring the spread, and the baseline's runs are that measurement. A one-run baseline
+  therefore gates on its single score; the README says to save it with `--runs`.
+- `--runs` sends `seed: <run number>` and leaves `--temperature` at 0 unless set. At 0 many
+  servers answer every run the same, so the output says so instead of showing a spread of
+  zero as if it were a result. The scores in `docs/eval-findings.md` are single runs at
+  temperature 0 and have not been rerun with `--runs`.
+- With `--baseline` the exit code is the gate's alone. Without it, exit 1 means a scored case
+  failed, which a small model always does, so that code could not gate anything.
+- `examples/stock/backend.js` imports `heim-mcp` by name. Node resolves that to `dist/` from
+  inside the package, and `vitest.config.ts` aliases it to `src/index.ts`, because CI runs
+  the tests before the build.
+- Not verified against a real model: no endpoint was running when this was built. The runs,
+  usage, save and baseline paths were run through the built bin against a local stub server
+  that answers without calling a tool.
