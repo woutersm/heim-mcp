@@ -4,6 +4,7 @@ import { runModelCase, type ModelOptions, type Usage } from "./model.ts";
 import { replayCase } from "./replay.ts";
 import { connect } from "./connect.ts";
 import type { BackendFactory } from "./backend.ts";
+import type { Score } from "./score.ts";
 import { plainCall } from "./plain.ts";
 import { describeCorrections } from "./corrections.ts";
 import { withExtraTools, withHints, withoutDescriptions, withTitleLookup } from "./variants.ts";
@@ -154,12 +155,13 @@ function runsLine(c: EvalCase, results: CaseResult[]): string {
  * todo list by default); model mode when `model` is given, replay otherwise. With
  * `model.runs` above 1, every scored case runs that often, each run with its
  * number as the seed, and the summary gives the mean and range of the runs.
+ * Model mode also returns the `score`, which `--save` writes and `--baseline` reads.
  */
 export async function runEval(
   file: CaseFileT,
   model?: ModelOptions,
   makeBackend: BackendFactory = createDemoBackend,
-): Promise<{ lines: string[]; ok: boolean }> {
+): Promise<{ lines: string[]; ok: boolean; score?: Score }> {
   if (model !== undefined && file.system !== undefined) model = { system: file.system, ...model };
   const runs = model?.runs ?? 1;
   const lines: string[] = [];
@@ -169,6 +171,7 @@ export async function runEval(
   let ran = 0;
   let corrected = 0;
   let rejected = 0;
+  const passedPerCase: Record<string, number> = {};
   const total: Usage = { requests: 0, promptTokens: 0, completionTokens: 0, ms: 0 };
   for (const c of file.cases) {
     const results: CaseResult[] = [];
@@ -187,6 +190,7 @@ export async function runEval(
     }
     if (results[0].status === "skip") skipped++;
     else if (results[0].status === "info") unscored++;
+    else passedPerCase[c.id] = results.filter((r) => r.status === "ok").length;
     lines.push(results.length > 1 ? runsLine(c, results) : line(c, results[0]));
   }
   const scored = file.cases.length - skipped - unscored;
@@ -213,5 +217,6 @@ export async function runEval(
         `range ${Math.min(...passedPerRun)} to ${Math.max(...passedPerRun)}, ${rest}`,
     );
   }
-  return { lines, ok: passedPerRun.every((p) => p === scored) };
+  const score: Score = { model: model.model, runs, scored, passed: passedPerRun, cases: passedPerCase };
+  return { lines, ok: passedPerRun.every((p) => p === scored), score };
 }

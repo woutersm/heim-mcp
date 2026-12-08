@@ -159,3 +159,20 @@ describe("heim-mcp-eval options", () => {
     }
   });
 });
+
+describe("README gate example", () => {
+  it("shows the lines compareBaseline gives", async () => {
+    const { compareBaseline } = await import("../src/eval/score.ts");
+    const baseline = {
+      model: "small",
+      runs: 4,
+      scored: 3,
+      passed: [2, 3, 2, 2],
+      cases: { add: 4, done: 4, delete: 1 },
+    };
+    const current = { model: "small", runs: 2, scored: 3, passed: [1, 2], cases: { add: 2, done: 0, delete: 1 } };
+    const { lines, ok } = compareBaseline(baseline, current);
+    expect(ok).toBe(false);
+    expect(readme, "README.md should show the gate's output").toContain(lines.join("\n"));
+  });
+});

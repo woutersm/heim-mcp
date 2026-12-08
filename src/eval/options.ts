@@ -14,6 +14,8 @@ export const OPTIONS = {
   "reasoning-effort": { type: "string" },
   runs: { type: "string", default: "1" },
   temperature: { type: "string", default: "0" },
+  save: { type: "string" },
+  baseline: { type: "string" },
   plain: { type: "boolean", default: false },
   "no-descriptions": { type: "boolean", default: false },
   "extra-tools": { type: "boolean", default: false },
@@ -42,13 +44,21 @@ export function checkBackendOptions(values: Record<string, unknown>): void {
       throw new Error(`--${name} changes the demo's todo tools and cannot be used with --backend.`);
 }
 
+/** Throws when `--save` or `--baseline` comes with `--replay`, which has no score to hold. */
+export function checkGateOptions(values: Record<string, unknown>): void {
+  for (const name of ["save", "baseline"])
+    if (values.replay === true && values[name] !== undefined)
+      throw new Error(`--${name} holds a model's score and cannot be used with --replay.`);
+}
+
 /** What `heim-mcp-eval --help` prints. */
 export const HELP = `Usage: heim-mcp-eval --replay [--cases <file>] [--backend <module>]
        heim-mcp-eval --base-url <url> --model <name> [options]
 
 Runs eval cases against the demo todo tools, or against your own. Exits 0
 when every scored case passes, 1 when one fails, and 2 when the command
-line, the case file or the backend module is wrong.
+line or a file it names is wrong. With --baseline, exits 0 when the gate
+passes and 1 when it fails.
 
   --help, -h
       Print this text.
@@ -76,6 +86,11 @@ Model mode, without --replay:
       Prints a pass rate per case and the mean and range of the runs.
   --temperature <n>
       Sent as temperature. Default: 0, where runs may be identical.
+  --save <file>
+      Write the score as JSON: the passes of each run and of each case.
+  --baseline <file>
+      Compare with a saved score. The gate fails when this run's mean is
+      below the baseline's lowest run. Names each case that got worse.
 
 OPENAI_API_KEY is sent as the bearer token when it is set.
 

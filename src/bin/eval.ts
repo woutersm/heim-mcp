@@ -1,9 +1,11 @@
 #!/usr/bin/env node
+import { writeFileSync } from "node:fs";
 import { parseArgs } from "node:util";
 
 import { loadCases } from "../eval/cases.ts";
 import { loadBackend } from "../eval/backend.ts";
-import { checkBackendOptions, HELP, numberOption, OPTIONS } from "../eval/options.ts";
+import { checkBackendOptions, checkGateOptions, HELP, numberOption, OPTIONS } from "../eval/options.ts";
+import { compareBaseline, loadScore } from "../eval/score.ts";
 import { runEval } from "../eval/run.ts";
 import type { ModelOptions } from "../eval/model.ts";
 
@@ -30,8 +32,11 @@ let file;
 let runs;
 let temperature;
 let makeBackend;
+let baseline;
 try {
   checkBackendOptions(values);
+  checkGateOptions(values);
+  if (values.baseline !== undefined) baseline = loadScore(values.baseline);
   if (values.backend !== undefined) makeBackend = await loadBackend(values.backend);
   file = loadCases(values.cases);
   runs = numberOption("runs", values.runs, { integer: true, min: 1 });
@@ -60,6 +65,17 @@ const model: ModelOptions | undefined = values.replay
       idHint: values["id-hint"],
     };
 
-const { lines, ok } = await runEval(file, model, makeBackend);
+const { lines, ok, score } = await runEval(file, model, makeBackend);
 for (const line of lines) console.log(line);
-process.exit(ok ? 0 : 1);
+if (score === undefined) process.exit(ok ? 0 : 1);
+
+if (values.save !== undefined) writeFileSync(values.save, JSON.stringify(score, null, 2) + "\n");
+if (baseline === undefined) process.exit(ok ? 0 : 1);
+let gate;
+try {
+  gate = compareBaseline(baseline, score);
+} catch (e) {
+  usageError(e);
+}
+for (const line of gate.lines) console.log(line);
+process.exit(gate.ok ? 0 : 1);

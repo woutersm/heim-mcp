@@ -258,6 +258,30 @@ Drop `--replay` and add `--base-url` and `--model` to score a model on them. `--
 tool-design options rewrite the demo's todo tools, so heim-mcp-eval refuses them with
 `--backend`. `runEval(file, model, makeBackend)` does the same from your own test suite.
 
+### Gate on a model's score
+
+Replay holds the tools' replies still. It cannot tell you that a new description made a model
+worse. `--save` writes a model's score to a file, and `--baseline` compares a later run with it:
+
+```sh
+npx heim-mcp-eval --model qwen3.5-2b --runs 5 --temperature 0.7 --save scores/qwen3.5-2b.json
+# change a tool, then:
+npx heim-mcp-eval --model qwen3.5-2b --runs 5 --temperature 0.7 --baseline scores/qwen3.5-2b.json
+```
+
+```
+baseline: mean 2.3/3 cases over 4 runs, range 2 to 3 (model small)
+worse:  done 4/4 → 0/2
+better: delete 1/4 → 1/2
+gate FAIL: mean 1.5 is below the baseline's lowest run, 2.
+```
+
+The gate fails when the run's mean is below the lowest run of the baseline, so the baseline's
+own spread is the tolerance and there is no threshold to tune. A baseline of one run has no
+spread: save it with `--runs`. With `--baseline` the exit code is the gate's: 0 when it
+passes, 1 when it fails. The gate needs a model endpoint, so this repository's CI on GitHub
+runs replay only; run the gate on a machine that serves the model.
+
 ### Results
 
 The demo has 23 cases: 17 are scored in model mode and 6 are `replay_only`. Replay passes

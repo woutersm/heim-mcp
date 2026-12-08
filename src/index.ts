@@ -12,6 +12,8 @@ export { connect } from "./eval/connect.ts";
 export { replayCase } from "./eval/replay.ts";
 export { runEval } from "./eval/run.ts";
 export { loadBackend } from "./eval/backend.ts";
+export { compareBaseline, loadScore } from "./eval/score.ts";
+export type { Score } from "./eval/score.ts";
 export type { BackendFactory } from "./eval/backend.ts";
 export { runModelCase } from "./eval/model.ts";
 export type { ModelOptions, Usage } from "./eval/model.ts";
