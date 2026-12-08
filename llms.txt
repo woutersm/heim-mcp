@@ -36,7 +36,7 @@ Lenient in, strict after. `prepareArguments` normalises, in this order:
 1. An argument that arrives as a JSON string is parsed; a non-object argument fails as `Invalid arguments: expected a JSON object.`
 2. Arguments whose value is `null` are dropped, and so are optional arguments sent as an empty or blank string.
 3. Argument names are trimmed and matched in any case; `argAliases` (alias → argument) are renamed first, and the real name wins over its alias.
-4. `"3"` becomes `3` for an integer, `"true"`/`"false"` become booleans, `42` becomes `"42"` for a string.
+4. `"3"` becomes `3` for an integer, `"true"`/`"false"` become booleans (both with spaces around them), `42` becomes `"42"` for a string.
 5. Enum values match in any case, and through `valueAliases` (per argument, alias → value): `Groceries` and `boodschappen` become `shopping`.
 
 An unknown argument is dropped rather than rejected: the call runs, and the server adds `Ignored unknown argument 'colour'. todo_add takes: title, list, due.` on a new line after the reply. If the call fails for another reason, the error names the unknown argument too (`Unknown argument 'colour'. todo_add takes: title, list, due.`).

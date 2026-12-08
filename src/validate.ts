@@ -132,8 +132,8 @@ export function prepareCall(tool: ToolDef, raw: unknown): { args: Record<string,
       // Only a plain decimal: `Number()` would read "" as 0 and "0x10" as 16.
       if (typeof v === "string" && /^-?\d+(\.\d+)?$/.test(v.trim())) v = Number(v.trim());
     } else if (type === "boolean") {
-      if (typeof v === "string" && v.toLowerCase() === "true") v = true;
-      else if (typeof v === "string" && v.toLowerCase() === "false") v = false;
+      if (typeof v === "string" && v.trim().toLowerCase() === "true") v = true;
+      else if (typeof v === "string" && v.trim().toLowerCase() === "false") v = false;
     } else if (type === "string") {
       if (typeof v === "number") v = String(v);
     } else if (type === "enum") {

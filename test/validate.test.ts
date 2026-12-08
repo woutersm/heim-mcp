@@ -252,3 +252,11 @@ describe("argument names that are also Object.prototype members", () => {
     });
   });
 });
+
+describe("boolean coercion", () => {
+  it("reads 'true' with spaces around it", () => {
+    const t: ToolDef = { name: "toggle", description: "t", parameters: Type.Object({ flag: Type.Boolean() }) };
+    expect(prepareArguments(t, { flag: " true " })).toEqual({ flag: true });
+    expect(prepareArguments(t, { flag: "False\n" })).toEqual({ flag: false });
+  });
+});
