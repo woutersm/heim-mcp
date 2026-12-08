@@ -10,6 +10,9 @@ type ChatMessage =
 type ToolCall = { id: string; type: "function"; function: { name: string; arguments: string } };
 type AssistantMessage = Extract<ChatMessage, { role: "assistant" }>;
 
+/** What a case cost: requests to the endpoint, the tokens it reported, and the time the requests took. */
+export type Usage = { requests: number; promptTokens: number; completionTokens: number; ms: number };
+
 export type ModelOptions = {
   baseUrl: string;
   model: string;
@@ -18,6 +21,14 @@ export type ModelOptions = {
   maxSteps?: number;
   /** How long one request may take before the case fails; 300000 (five minutes) by default. */
   timeoutMs?: number;
+  /** Sent as `temperature`; 0 by default. */
+  temperature?: number;
+  /** Sent as `seed` when set. `runEval` sets it to the run's number when there are several runs. */
+  seed?: number;
+  /** How often `runEval` runs each scored case; 1 by default. */
+  runs?: number;
+  /** The clock request time is measured on, in milliseconds; `performance.now` by default. */
+  now?: () => number;
   /** Serve the tools with a plain MCP schema check instead of heim-mcp's, for comparison. */
   plain?: boolean;
   /** Sent as `reasoning_effort` when set; "none" turns thinking off on servers that support it. */
@@ -43,14 +54,15 @@ const SYSTEM = (today: string) =>
 
 /**
  * Drives a case through a real model: asks the endpoint for messages, calls the
- * MCP tools it asks for, and returns every call it made plus the final answer.
+ * MCP tools it asks for, and returns every call it made, the final answer,
+ * and what the requests cost.
  */
 export async function runModelCase(
   client: Client,
   c: EvalCase,
   today: string,
   opts: ModelOptions,
-): Promise<{ calls: { name: string; arguments: Record<string, unknown> }[]; answer: string }> {
+): Promise<{ calls: { name: string; arguments: Record<string, unknown> }[]; answer: string; usage: Usage }> {
   const listed = await client.listTools();
   const tools = listed.tools.map((t) => ({
     type: "function" as const,
@@ -65,19 +77,23 @@ export async function runModelCase(
   const calls: { name: string; arguments: Record<string, unknown> }[] = [];
   const maxSteps = opts.maxSteps ?? 6;
   let answer = "";
+  const usage: Usage = { requests: 0, promptTokens: 0, completionTokens: 0, ms: 0 };
+  const now = opts.now ?? (() => performance.now());
 
   for (let step = 0; step < maxSteps; step++) {
     const headers: Record<string, string> = { "content-type": "application/json" };
     if (opts.apiKey !== undefined) headers.authorization = `Bearer ${opts.apiKey}`;
     const timeoutMs = opts.timeoutMs ?? 300_000;
     let res: Response;
+    const started = now();
     try {
       res = await opts.fetch(`${opts.baseUrl}/chat/completions`, {
         method: "POST",
         headers,
         body: JSON.stringify({
           model: opts.model,
-          temperature: 0,
+          temperature: opts.temperature ?? 0,
+          ...(opts.seed !== undefined && { seed: opts.seed }),
           messages,
           tools,
           ...(opts.reasoningEffort !== undefined && { reasoning_effort: opts.reasoningEffort }),
@@ -90,7 +106,14 @@ export async function runModelCase(
       throw e;
     }
     if (!res.ok) throw new Error(`Model endpoint answered ${res.status}.`);
-    const data = (await res.json()) as { choices?: { message?: AssistantMessage }[] };
+    const data = (await res.json()) as {
+      choices?: { message?: AssistantMessage }[];
+      usage?: { prompt_tokens?: number; completion_tokens?: number };
+    };
+    usage.requests += 1;
+    usage.promptTokens += data.usage?.prompt_tokens ?? 0;
+    usage.completionTokens += data.usage?.completion_tokens ?? 0;
+    usage.ms += now() - started;
     const message = data.choices?.[0]?.message;
     if (message?.tool_calls && message.tool_calls.length > 0) {
       // Send the assistant message back as it came (content may be absent).
@@ -125,5 +148,5 @@ export async function runModelCase(
       break;
     }
   }
-  return { calls, answer };
+  return { calls, answer, usage };
 }

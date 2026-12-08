@@ -59,13 +59,14 @@ describe("runEval", () => {
       ],
     };
     const f = new ScriptedFetch().push(answerMessage("There are items."));
-    const model: ModelOptions = { baseUrl: "http://localhost:8080/v1", model: "local", fetch: f.call };
+    const model: ModelOptions = { baseUrl: "http://localhost:8080/v1", model: "local", fetch: f.call, now: () => 0 };
     const { lines, ok } = await runEval(file, model);
 
     expect(lines).toEqual([
       "skip replay-only-case (replay only)",
-      "FAIL list-case: expected 1 calls, got 0",
+      "FAIL list-case: expected 1 calls, got 0 [0.0 s]",
       "calls: 0 ran, 0 corrected, 0 rejected",
+      "usage: 0.0 s",
       "0/1 cases, 1 replay-only skipped",
     ]);
     expect(ok).toBe(false);
@@ -89,7 +90,7 @@ describe("runEval", () => {
       ],
     };
     const f = new ScriptedFetch().push({ status: 500 }).push(answerMessage("Done."));
-    const model: ModelOptions = { baseUrl: "http://localhost:8080/v1", model: "local", fetch: f.call };
+    const model: ModelOptions = { baseUrl: "http://localhost:8080/v1", model: "local", fetch: f.call, now: () => 0 };
     const { lines, ok } = await runEval(file, model);
 
     expect(lines[0]).toBe("FAIL first: Model endpoint answered 500.");
@@ -128,11 +129,12 @@ describe("runEval", () => {
       callMessage("c2", "todo_add", { title: "Eggs", list: "shopping" }),
       answerMessage("Added."),
     );
-    const model: ModelOptions = { baseUrl: "http://x/v1", model: "local", fetch: f.call };
+    const model: ModelOptions = { baseUrl: "http://x/v1", model: "local", fetch: f.call, now: () => 0 };
     const { lines, ok } = await runEval(eggsCase, model);
     expect(lines).toEqual([
-      'ok   eggs (rejected: todo_add {"list":"shopping"})',
+      'ok   eggs (rejected: todo_add {"list":"shopping"}) [0.0 s]',
       "calls: 1 ran, 0 corrected, 1 rejected",
+      "usage: 0.0 s",
       "1/1 cases, 0 replay-only skipped",
     ]);
     expect(ok).toBe(true);
@@ -145,7 +147,7 @@ describe("runEval", () => {
         answerMessage("Added."),
       );
     const heim = await runEval(eggsCase, { baseUrl: "http://x/v1", model: "local", fetch: script().call });
-    expect(heim.lines[0]).toBe('ok   eggs (corrected: list "Groceries"→"shopping")');
+    expect(heim.lines[0]).toBe('ok   eggs (corrected: list "Groceries"→"shopping") [0.0 s]');
     expect(heim.lines[1]).toBe("calls: 1 ran, 1 corrected, 0 rejected");
     const plain = await runEval(eggsCase, {
       baseUrl: "http://x/v1",
@@ -154,7 +156,7 @@ describe("runEval", () => {
       plain: true,
     });
     expect(plain.lines[0]).toBe(
-      'FAIL eggs: expected 1 calls, got 0 (rejected: todo_add {"title":"Eggs","list":"Groceries"})',
+      'FAIL eggs: expected 1 calls, got 0 (rejected: todo_add {"title":"Eggs","list":"Groceries"}) [0.0 s]',
     );
     expect(plain.lines[1]).toBe("calls: 0 ran, 0 corrected, 1 rejected");
     expect(plain.ok).toBe(false);
@@ -166,8 +168,14 @@ describe("runEval", () => {
       callMessage("c2", "todo_add", { title: "Eggs", list: "shopping" }),
       answerMessage("Added."),
     );
-    const { lines } = await runEval(eggsCase, { baseUrl: "http://x/v1", model: "local", fetch: f.call, plain: true });
-    expect(lines[0]).toBe('ok   eggs (rejected: todo_add {"title":"Eggs","list":"Groceries"})');
+    const { lines } = await runEval(eggsCase, {
+      baseUrl: "http://x/v1",
+      model: "local",
+      fetch: f.call,
+      now: () => 0,
+      plain: true,
+    });
+    expect(lines[0]).toBe('ok   eggs (rejected: todo_add {"title":"Eggs","list":"Groceries"}) [0.0 s]');
   });
 
   it("scores the arguments the server ran, not the ones the model sent", async () => {
@@ -184,10 +192,10 @@ describe("runEval", () => {
     const script = () =>
       new ScriptedFetch().push(callMessage("c1", "todo_list", { "list\n": "garden" }), answerMessage("Two things."));
     const heim = await runEval(garden, { baseUrl: "http://x/v1", model: "local", fetch: script().call });
-    expect(heim.lines[0]).toBe('ok   garden (corrected: "list\\n"→list)');
+    expect(heim.lines[0]).toBe('ok   garden (corrected: "list\\n"→list) [0.0 s]');
     const plain = await runEval(garden, { baseUrl: "http://x/v1", model: "local", fetch: script().call, plain: true });
     expect(plain.lines[0]).toBe(
-      'FAIL garden: call 1: argument \'list\' expected "garden", got <absent> (corrected: "list\\n" dropped)',
+      'FAIL garden: call 1: argument \'list\' expected "garden", got <absent> (corrected: "list\\n" dropped) [0.0 s]',
     );
   });
 
@@ -210,9 +218,11 @@ describe("runEval", () => {
       fetch: script().call,
       titleLookup: true,
     });
-    expect(lookup.lines.slice(0, 2)).toEqual(["ok   kettle", "calls: 1 ran, 0 corrected, 0 rejected"]);
+    expect(lookup.lines.slice(0, 2)).toEqual(["ok   kettle [0.0 s]", "calls: 1 ran, 0 corrected, 0 rejected"]);
     const idsOnly = await runEval(kettle, { baseUrl: "http://x/v1", model: "local", fetch: script().call });
-    expect(idsOnly.lines[0]).toBe('FAIL kettle: expected 1 calls, got 0 (rejected: todo_done {"title":"kettle"})');
+    expect(idsOnly.lines[0]).toBe(
+      'FAIL kettle: expected 1 calls, got 0 (rejected: todo_done {"title":"kettle"}) [0.0 s]',
+    );
   });
 
   it("model mode serves the variant tools the options ask for", async () => {
@@ -260,10 +270,11 @@ describe("runEval", () => {
       callMessage("c1", "todo_add", { title: "Soap", list: "home" }),
       answerMessage("Added soap."),
     );
-    const { lines, ok } = await runEval(file, { baseUrl: "http://x/v1", model: "local", fetch: f.call });
+    const { lines, ok } = await runEval(file, { baseUrl: "http://x/v1", model: "local", fetch: f.call, now: () => 0 });
     expect(lines).toEqual([
-      '---- soap: todo_add {"title":"Soap","list":"home"} | answer: Added soap.',
+      '---- soap: todo_add {"title":"Soap","list":"home"} | answer: Added soap. [0.0 s]',
       "calls: 1 ran, 0 corrected, 0 rejected",
+      "usage: 0.0 s",
       "0/0 cases, 0 replay-only skipped, 1 unscored",
     ]);
     expect(ok).toBe(true);

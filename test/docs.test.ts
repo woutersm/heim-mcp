@@ -149,3 +149,13 @@ describe("connect", () => {
     await client.close();
   });
 });
+
+describe("heim-mcp-eval options", () => {
+  it("are all named in README.md and llms.txt", async () => {
+    const { OPTIONS } = await import("../src/eval/options.ts");
+    for (const name of Object.keys(OPTIONS)) {
+      expect(readme, `README.md should mention --${name}`).toContain(`--${name}`);
+      expect(llms, `llms.txt should mention --${name}`).toContain(`--${name}`);
+    }
+  });
+});

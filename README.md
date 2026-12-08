@@ -199,6 +199,22 @@ is what heim-mcp's corrections and error sentences are worth for that model.
 npx heim-mcp-eval --base-url http://localhost:8080/v1 --model qwen3-30b-a3b --plain
 ```
 
+`--runs` runs every scored case several times, each run with its number as the seed. One run
+gives one number and no spread, so a difference of one case between two conditions is not yet
+evidence.
+
+```sh
+npx heim-mcp-eval --base-url http://localhost:8080/v1 --model qwen3-30b-a3b --runs 5 --temperature 0.7
+```
+
+Each case line then starts with its pass rate (`3/5`) and gives why the first failing run
+failed. The summary lists the score of each run, then their mean and range. At temperature 0 a
+server may answer every run the same; the eval says so when `--temperature` is 0.
+
+Every case line in model mode ends with the tokens the endpoint reported and the seconds its
+requests took (`[220 tokens, 1.0 s]`, a mean over several runs), and a `usage:` line totals
+them. `heim-mcp-eval --help` lists every option.
+
 Three options change what the model sees, to find where heim-mcp starts to matter:
 `--no-descriptions` removes the argument descriptions, `--extra-tools` adds six household tools
 (eleven in all), and `--history` puts twelve earlier turns of chat before each message.
@@ -221,7 +237,9 @@ M4 Pro:
 | Qwen3.5-9B (MLX 4-bit) | 17/17 | 17/17 |
 | Qwen3.8-27B (UD-Q4_K_M) | 17/17 | 17/17 |
 
-Measured with `heim-mcp-eval` on 2026-10-28. Recent Qwen models send arguments the schema accepts, so on
+Measured with `heim-mcp-eval` on 2026-10-28. Each score is one run at temperature 0 on 17
+cases: treat a difference of one case as no difference until `--runs` shows that it holds.
+Recent Qwen models send arguments the schema accepts, so on
 these cases heim-mcp adds nothing. What the small ones miss is meaning: the whole sentence as
 the title, or a guessed id instead of a lookup. heim-mcp scores higher for the 2B when the
 tool definitions have no descriptions (13 against 12 of 17) or there are 11 tools (10 against

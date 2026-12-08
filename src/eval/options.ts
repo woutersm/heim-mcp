@@ -11,6 +11,8 @@ export const OPTIONS = {
   "base-url": { type: "string", default: "http://localhost:8080/v1" },
   model: { type: "string", default: "local" },
   "reasoning-effort": { type: "string" },
+  runs: { type: "string", default: "1" },
+  temperature: { type: "string", default: "0" },
   plain: { type: "boolean", default: false },
   "no-descriptions": { type: "boolean", default: false },
   "extra-tools": { type: "boolean", default: false },
@@ -20,6 +22,14 @@ export const OPTIONS = {
   "id-hint": { type: "boolean", default: false },
   "title-lookup": { type: "boolean", default: false },
 } as const;
+
+/** A number option's value, or an `Error` that names the option and what it takes. */
+export function numberOption(name: string, value: string, rule: { integer?: boolean; min: number }): number {
+  const n = value.trim() === "" ? NaN : Number(value);
+  if (!Number.isFinite(n) || n < rule.min || (rule.integer === true && !Number.isInteger(n)))
+    throw new Error(`--${name} must be a ${rule.integer === true ? "whole number" : "number"}, at least ${rule.min}.`);
+  return n;
+}
 
 /** What `heim-mcp-eval --help` prints. */
 export const HELP = `Usage: heim-mcp-eval --replay [--cases <file>]
@@ -45,6 +55,11 @@ Model mode, without --replay:
       Sent as reasoning_effort; "none" turns thinking off where supported.
   --plain
       Use a plain MCP server's argument check, to compare scores.
+  --runs <n>
+      Run every scored case n times, each run with its number as the seed.
+      Prints a pass rate per case and the mean and range of the runs.
+  --temperature <n>
+      Sent as temperature. Default: 0, where runs may be identical.
 
 OPENAI_API_KEY is sent as the bearer token when it is set.
 

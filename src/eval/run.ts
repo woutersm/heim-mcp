@@ -1,6 +1,6 @@
 import { createDemoBackend } from "../demo/backend.ts";
 import { matchCalls } from "./match.ts";
-import { runModelCase, type ModelOptions } from "./model.ts";
+import { runModelCase, type ModelOptions, type Usage } from "./model.ts";
 import { replayCase } from "./replay.ts";
 import { connect } from "./connect.ts";
 import { plainCall } from "./plain.ts";
@@ -24,6 +24,8 @@ type CaseResult = {
   /** Model mode, unscored cases: the calls that ran, and the model's answer. */
   ranCalls?: string[];
   answer?: string;
+  /** Model mode: what the case's requests cost; absent when a request failed. */
+  usage?: Usage;
 };
 
 type ModelCall = { name: string; arguments: Record<string, unknown> };
@@ -78,7 +80,8 @@ async function runOne(c: EvalCase, today: string, model?: ModelOptions): Promise
     if (model === undefined) {
       mismatches = await replayCase(backend, c);
     } else {
-      const { calls, answer } = await runModelCase(client, c, today, model);
+      const { calls, answer, usage } = await runModelCase(client, c, today, model);
+      result.usage = usage;
       const sent: ModelCall[] = [];
       result.corrected = [];
       result.rejected = [];
@@ -110,6 +113,15 @@ async function runOne(c: EvalCase, today: string, model?: ModelOptions): Promise
   }
 }
 
+/** ` [220 tokens, 1.0 s]` for one run, ` [mean 183 tokens, 0.8 s]` for several; empty without usage. */
+function cost(results: CaseResult[]): string {
+  const usages = results.flatMap((r) => (r.usage === undefined ? [] : [r.usage]));
+  if (usages.length === 0) return "";
+  const tokens = Math.round(usages.reduce((n, u) => n + u.promptTokens + u.completionTokens, 0) / usages.length);
+  const seconds = (usages.reduce((n, u) => n + u.ms, 0) / usages.length / 1000).toFixed(1);
+  return ` [${results.length > 1 ? "mean " : ""}${tokens > 0 ? `${tokens} tokens, ` : ""}${seconds} s]`;
+}
+
 function line(c: EvalCase, r: CaseResult): string {
   if (r.status === "skip") return `skip ${c.id} (replay only)`;
   let text =
@@ -121,34 +133,73 @@ function line(c: EvalCase, r: CaseResult): string {
   if (r.corrected !== undefined && r.corrected.length > 0) text += ` (corrected: ${r.corrected.join("; ")})`;
   if (r.rejected !== undefined && r.rejected.length > 0) text += ` (rejected: ${r.rejected.join("; ")})`;
   if (r.status === "info") text += ` | answer: ${r.answer}`;
-  return text;
+  return text + cost([r]);
 }
 
-/** Runs every case; model mode when `model` is given, replay otherwise. */
+/** A case over several runs: how many passed, and why the first failing run failed. */
+function runsLine(c: EvalCase, results: CaseResult[]): string {
+  const passed = results.filter((r) => r.status === "ok").length;
+  const failed = results.find((r) => r.status === "fail");
+  return `${passed}/${results.length}`.padEnd(4) + ` ${c.id}` + (failed ? `: ${failed.detail}` : "") + cost(results);
+}
+
+/**
+ * Runs every case; model mode when `model` is given, replay otherwise. With
+ * `model.runs` above 1, every scored case runs that often, each run with its
+ * number as the seed, and the summary gives the mean and range of the runs.
+ */
 export async function runEval(file: CaseFileT, model?: ModelOptions): Promise<{ lines: string[]; ok: boolean }> {
+  const runs = model?.runs ?? 1;
   const lines: string[] = [];
-  let passed = 0;
+  const passedPerRun: number[] = Array.from({ length: runs }, () => 0);
   let skipped = 0;
   let unscored = 0;
   let ran = 0;
   let corrected = 0;
   let rejected = 0;
+  const total: Usage = { requests: 0, promptTokens: 0, completionTokens: 0, ms: 0 };
   for (const c of file.cases) {
-    const r = await runOne(c, file.today, model);
-    if (r.status === "ok") passed++;
-    else if (r.status === "skip") skipped++;
-    else if (r.status === "info") unscored++;
-    ran += r.ran ?? 0;
-    corrected += r.correctedCalls ?? 0;
-    rejected += r.rejected?.length ?? 0;
-    lines.push(line(c, r));
+    const results: CaseResult[] = [];
+    for (let run = 1; run <= runs; run++) {
+      const r = await runOne(c, file.today, model && runs > 1 ? { ...model, seed: run } : model);
+      results.push(r);
+      if (r.status === "ok") passedPerRun[run - 1]++;
+      ran += r.ran ?? 0;
+      corrected += r.correctedCalls ?? 0;
+      rejected += r.rejected?.length ?? 0;
+      total.promptTokens += r.usage?.promptTokens ?? 0;
+      total.completionTokens += r.usage?.completionTokens ?? 0;
+      total.ms += r.usage?.ms ?? 0;
+      // A skipped case never runs, and an unscored one is shown once.
+      if (r.status === "skip" || r.status === "info") break;
+    }
+    if (results[0].status === "skip") skipped++;
+    else if (results[0].status === "info") unscored++;
+    lines.push(results.length > 1 ? runsLine(c, results) : line(c, results[0]));
   }
-  if (model !== undefined) lines.push(`calls: ${ran} ran, ${corrected} corrected, ${rejected} rejected`);
   const scored = file.cases.length - skipped - unscored;
+  if (model === undefined) {
+    lines.push(`${passedPerRun[0]}/${file.cases.length} cases`);
+    return { lines, ok: passedPerRun[0] === scored };
+  }
+  lines.push(`calls: ${ran} ran, ${corrected} corrected, ${rejected} rejected`);
+  const tokens = total.promptTokens + total.completionTokens;
   lines.push(
-    model === undefined
-      ? `${passed}/${file.cases.length} cases`
-      : `${passed}/${scored} cases, ${skipped} replay-only skipped` + (unscored > 0 ? `, ${unscored} unscored` : ""),
+    `usage: ${tokens > 0 ? `${total.promptTokens} prompt + ${total.completionTokens} completion tokens, ` : ""}` +
+      `${(total.ms / 1000).toFixed(1)} s`,
   );
-  return { lines, ok: passed === scored };
+  const rest = `${skipped} replay-only skipped` + (unscored > 0 ? `, ${unscored} unscored` : "");
+  if (runs === 1) {
+    lines.push(`${passedPerRun[0]}/${scored} cases, ${rest}`);
+  } else {
+    if ((model.temperature ?? 0) === 0)
+      lines.push("note: temperature is 0, so the runs may be identical. Set --temperature to see variance.");
+    const mean = (passedPerRun.reduce((n, p) => n + p, 0) / runs).toFixed(1);
+    lines.push(`runs: ${passedPerRun.join(", ")} of ${scored}`);
+    lines.push(
+      `mean ${mean}/${scored} cases over ${runs} runs, ` +
+        `range ${Math.min(...passedPerRun)} to ${Math.max(...passedPerRun)}, ${rest}`,
+    );
+  }
+  return { lines, ok: passedPerRun.every((p) => p === scored) };
 }

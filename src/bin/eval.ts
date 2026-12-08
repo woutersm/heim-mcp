@@ -2,7 +2,7 @@
 import { parseArgs } from "node:util";
 
 import { loadCases } from "../eval/cases.ts";
-import { HELP, OPTIONS } from "../eval/options.ts";
+import { HELP, numberOption, OPTIONS } from "../eval/options.ts";
 import { runEval } from "../eval/run.ts";
 import type { ModelOptions } from "../eval/model.ts";
 
@@ -26,8 +26,12 @@ if (values.help) {
 }
 
 let file;
+let runs;
+let temperature;
 try {
   file = loadCases(values.cases);
+  runs = numberOption("runs", values.runs, { integer: true, min: 1 });
+  temperature = numberOption("temperature", values.temperature, { min: 0 });
 } catch (e) {
   usageError(e);
 }
@@ -40,6 +44,8 @@ const model: ModelOptions | undefined = values.replay
       apiKey: process.env.OPENAI_API_KEY,
       fetch,
       plain: values.plain,
+      runs,
+      temperature,
       reasoningEffort: values["reasoning-effort"],
       noDescriptions: values["no-descriptions"],
       extraTools: values["extra-tools"],
