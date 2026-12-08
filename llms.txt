@@ -41,7 +41,7 @@ Lenient in, strict after. `prepareArguments` normalises, in this order:
 
 An unknown argument is dropped rather than rejected: the call runs, and the server adds `Ignored unknown argument 'colour'. todo_add takes: title, list, due.` on a new line after the reply. If the call fails for another reason, the error names the unknown argument too (`Unknown argument 'colour'. todo_add takes: title, list, due.`).
 
-Then the strict TypeBox schema runs; the schema the model sees in `tools/list` is unchanged by any of this.
+Then the strict TypeBox schema runs. A rule with no sentence of its own (`minLength`, `maxLength`, `pattern`, `exclusiveMinimum`) fails as `Argument '<name>' <TypeBox's message>.`, such as `Argument 'title' must not have fewer than 1 characters.` The schema the model sees in `tools/list` is unchanged by any of this.
 
 - Arguments are flat: a `Tool.Object` of string, integer, number, boolean, or string-enum properties only. `createServer` throws at startup for a nested object or array.
 - Every failure a model should read is returned as an MCP result with `isError: true` and one English sentence. A handler that throws becomes a JSON-RPC error instead, which the model never sees; throw `ToolError` for mistakes, and anything else is reported as `The tool '<name>' failed with an internal error.`

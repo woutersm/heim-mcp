@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import Type from "typebox";
-import { prepareArguments, assertFlat, type ToolDef } from "../src/index.ts";
+import { prepareArguments, assertFlat, ToolError, type ToolDef } from "../src/index.ts";
 import { prepareCall } from "../src/validate.ts";
 
 const todoAdd: ToolDef = {
@@ -258,5 +258,37 @@ describe("boolean coercion", () => {
     const t: ToolDef = { name: "toggle", description: "t", parameters: Type.Object({ flag: Type.Boolean() }) };
     expect(prepareArguments(t, { flag: " true " })).toEqual({ flag: true });
     expect(prepareArguments(t, { flag: "False\n" })).toEqual({ flag: false });
+  });
+});
+
+describe("schema rules without a sentence of their own", () => {
+  const t: ToolDef = {
+    name: "note_add",
+    description: "n",
+    parameters: Type.Object({
+      title: Type.String({ minLength: 1, maxLength: 5 }),
+      code: Type.Optional(Type.String({ pattern: "^[a-z]+$" })),
+      step: Type.Optional(Type.Number({ exclusiveMinimum: 0 })),
+    }),
+  };
+
+  it("names the argument and the rule it broke", () => {
+    expect(() => prepareArguments(t, { title: "" })).toThrow(
+      new ToolError("Argument 'title' must not have fewer than 1 characters."),
+    );
+    expect(() => prepareArguments(t, { title: "abcdefgh" })).toThrow(
+      new ToolError("Argument 'title' must not have more than 5 characters."),
+    );
+    expect(() => prepareArguments(t, { title: "a", step: 0 })).toThrow(new ToolError("Argument 'step' must be > 0."));
+  });
+
+  it("gives one sentence per argument, then the unknown arguments", () => {
+    expect(() => prepareArguments(t, { title: "", code: "A1", colour: "red" })).toThrow(
+      new ToolError(
+        "Argument 'title' must not have fewer than 1 characters. " +
+          "Argument 'code' must match pattern \"^[a-z]+$\". " +
+          "Unknown argument 'colour'. note_add takes: title, code, step.",
+      ),
+    );
   });
 });

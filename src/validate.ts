@@ -189,13 +189,22 @@ export function prepareCall(tool: ToolDef, raw: unknown): { args: Record<string,
 
   // Unknown keys, in the order they were sent: named in an error, otherwise dropped.
   const ignored = Object.keys(renamed).filter((key) => !names.includes(key));
+
+  // The strict schema, for the rules above that have no sentence of their own
+  // (minLength, pattern, ...): TypeBox's wording, one sentence per argument.
+  if (sentences.length === 0) {
+    const said = new Set<string>();
+    for (const e of Value.Errors(tool.parameters, result)) {
+      const name = e.instancePath.slice(1);
+      if (said.has(name)) continue;
+      said.add(name);
+      sentences.push(name === "" ? `Invalid arguments for '${tool.name}'.` : `Argument '${name}' ${e.message}.`);
+    }
+  }
+
   if (sentences.length > 0) {
     for (const key of ignored) sentences.push(`Unknown argument '${key}'. ${tool.name} takes: ${names.join(", ")}.`);
     throw new ToolError(sentences.join(" "));
-  }
-
-  if (!Value.Check(tool.parameters, result)) {
-    throw new ToolError(`Invalid arguments for '${tool.name}'.`);
   }
 
   return { args: result, ignored };
