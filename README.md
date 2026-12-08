@@ -266,7 +266,7 @@ calls of its own.
 
 ```sh
 npm ci
-npm run typecheck && npm test && npm run build
+npm run typecheck && npm run lint && npm run format:check && npm test && npm run build
 npx heim-mcp-eval --replay
 ```
 

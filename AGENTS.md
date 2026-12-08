@@ -112,8 +112,11 @@ everything this project produces, and the README is the promise they must stay t
 ## Checks
 
 ```sh
-npm run typecheck && npm test && npm run build
+npm run typecheck && npm run lint && npm run format:check && npm test && npm run build
 ```
+
+`npm run format` rewrites `src/` and `test/` with oxfmt, 120 columns (`.oxfmtrc.json`). oxlint runs
+its default rules.
 
 ## Rules
 
