@@ -11,7 +11,11 @@ const llms = readFileSync(root + "llms.txt", "utf8");
 const pkg = JSON.parse(readFileSync(root + "package.json", "utf8")) as { bin: Record<string, string> };
 const demoCases = JSON.parse(readFileSync(root + "eval/demo-cases.json", "utf8")) as {
   today: string;
-  cases: { id: string; message: string; calls: { name: string; arguments: Record<string, unknown>; reply: string }[] }[];
+  cases: {
+    id: string;
+    message: string;
+    calls: { name: string; arguments: Record<string, unknown>; reply: string }[];
+  }[];
 };
 
 const backend = createDemoBackend("2026-03-02");
@@ -33,7 +37,10 @@ function readmeErrorLines(): string[] {
   const block = readme.slice(readme.indexOf("## Error sentences"));
   const m = block.match(/```\n([\s\S]*?)```/);
   if (m === null) throw new Error("README has no fenced block under ## Error sentences");
-  return m[1].split("\n").map((l) => l.trim()).filter((l) => l.length > 0);
+  return m[1]
+    .split("\n")
+    .map((l) => l.trim())
+    .filter((l) => l.length > 0);
 }
 
 describe("README error block", () => {
@@ -45,9 +52,7 @@ describe("README error block", () => {
     expect(missing).toBe("Missing argument 'title'.");
     expect(integer).toBe(toolErrorMessage(() => prepareArguments(tools.todo_done, { id: "abc" })));
     expect(integer).toBe("Argument 'id' must be an integer.");
-    expect(enumLine).toBe(
-      toolErrorMessage(() => prepareArguments(tools.todo_add, { title: "Milk", list: "office" })),
-    );
+    expect(enumLine).toBe(toolErrorMessage(() => prepareArguments(tools.todo_add, { title: "Milk", list: "office" })));
     expect(enumLine).toBe("Argument 'list' must be one of: home, shopping, garden.");
     const server = createServer(backend, { name: "demo", version: "0.1.0" });
     const [clientSide, serverSide] = InMemoryTransport.createLinkedPair();

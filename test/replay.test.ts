@@ -32,9 +32,7 @@ describe("replayCase mismatch lines", () => {
       ],
     };
     const mismatches = await replayCase(createDemoBackend("2026-03-02"), c);
-    expect(mismatches).toEqual([
-      `call 1: expected "Added #9 'Milk' to home.", got "Added #9 'Milk' to shopping."`,
-    ]);
+    expect(mismatches).toEqual([`call 1: expected "Added #9 'Milk' to home.", got "Added #9 'Milk' to shopping."`]);
   });
 
   it("reports 'expected an error, got a result' when a call succeeds", async () => {
@@ -84,9 +82,7 @@ describe("loadCases", () => {
       "missing-reply.json",
       JSON.stringify({
         today: "2026-03-02",
-        cases: [
-          { id: "x", message: "m", calls: [{ name: "todo_done", arguments: { id: 3 } }] },
-        ],
+        cases: [{ id: "x", message: "m", calls: [{ name: "todo_done", arguments: { id: 3 } }] }],
       }),
     );
     expect(() => loadCases(path)).toThrowError(`${path}: not a case file.`);

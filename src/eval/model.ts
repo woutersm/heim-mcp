@@ -105,11 +105,7 @@ export async function runModelCase(
           calls.push({ name: tc.function.name, arguments: {} });
           continue;
         }
-        if (
-          parsed === null ||
-          typeof parsed !== "object" ||
-          Array.isArray(parsed)
-        ) {
+        if (parsed === null || typeof parsed !== "object" || Array.isArray(parsed)) {
           messages.push({ role: "tool", tool_call_id: tc.id, content: "Invalid arguments: expected a JSON object." });
           calls.push({ name: tc.function.name, arguments: {} });
           continue;

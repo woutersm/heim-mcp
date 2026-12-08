@@ -25,8 +25,7 @@ export async function replayCase(backend: ToolBackend, c: EvalCase): Promise<str
       const got = resultText(res);
       if (call.error) {
         if (!isError) mismatches.push(`call ${i + 1}: expected an error, got a result`);
-        else if (got !== call.reply)
-          mismatches.push(`call ${i + 1}: expected "${call.reply}", got "${got}"`);
+        else if (got !== call.reply) mismatches.push(`call ${i + 1}: expected "${call.reply}", got "${got}"`);
       } else {
         if (isError) mismatches.push(`call ${i + 1}: expected a result, got an error`);
         else if (got !== call.reply) mismatches.push(`call ${i + 1}: expected "${call.reply}", got "${got}"`);

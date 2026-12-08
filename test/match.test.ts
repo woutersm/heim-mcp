@@ -37,7 +37,7 @@ describe("matchCalls", () => {
       [{ name: "todo_add", arguments: { text: "Milk" } }],
       tools,
     );
-    expect(mismatches).toEqual(['call 1: argument \'list\' expected "shopping", got <absent>']);
+    expect(mismatches).toEqual(["call 1: argument 'list' expected \"shopping\", got <absent>"]);
   });
 
   it("reports an expected argument that is different", () => {
@@ -110,11 +110,7 @@ describe("matchCalls", () => {
   });
 
   it("still requires a read-only call that a case expects", () => {
-    const mismatches = matchCalls(
-      [{ name: "todo_list", arguments: { list: "garden" }, reply: "" }],
-      [],
-      tools,
-    );
+    const mismatches = matchCalls([{ name: "todo_list", arguments: { list: "garden" }, reply: "" }], [], tools);
     expect(mismatches).toEqual(["expected 1 calls, got 0"]);
   });
 
@@ -124,7 +120,7 @@ describe("matchCalls", () => {
       [{ name: "todo_done", arguments: { id: 3 } }],
       tools,
     );
-    expect(mismatches).toEqual(['call 1: argument \'id\' expected "three", got 3']);
+    expect(mismatches).toEqual(["call 1: argument 'id' expected \"three\", got 3"]);
   });
 
   it("matches 'today' and 'tomorrow' with their dates when given the case file's today", () => {

@@ -112,7 +112,12 @@ describe("runEval", () => {
   function callMessage(id: string, name: string, args: Record<string, unknown>): ChatResponse {
     return {
       choices: [
-        { message: { role: "assistant", tool_calls: [{ id, type: "function", function: { name, arguments: JSON.stringify(args) } }] } },
+        {
+          message: {
+            role: "assistant",
+            tool_calls: [{ id, type: "function", function: { name, arguments: JSON.stringify(args) } }],
+          },
+        },
       ],
     };
   }
@@ -135,12 +140,22 @@ describe("runEval", () => {
 
   it("plain mode fails a call that heim-mcp would have corrected", async () => {
     const script = () =>
-      new ScriptedFetch().push(callMessage("c1", "todo_add", { title: "Eggs", list: "Groceries" }), answerMessage("Added."));
+      new ScriptedFetch().push(
+        callMessage("c1", "todo_add", { title: "Eggs", list: "Groceries" }),
+        answerMessage("Added."),
+      );
     const heim = await runEval(eggsCase, { baseUrl: "http://x/v1", model: "local", fetch: script().call });
     expect(heim.lines[0]).toBe('ok   eggs (corrected: list "Groceries"→"shopping")');
     expect(heim.lines[1]).toBe("calls: 1 ran, 1 corrected, 0 rejected");
-    const plain = await runEval(eggsCase, { baseUrl: "http://x/v1", model: "local", fetch: script().call, plain: true });
-    expect(plain.lines[0]).toBe('FAIL eggs: expected 1 calls, got 0 (rejected: todo_add {"title":"Eggs","list":"Groceries"})');
+    const plain = await runEval(eggsCase, {
+      baseUrl: "http://x/v1",
+      model: "local",
+      fetch: script().call,
+      plain: true,
+    });
+    expect(plain.lines[0]).toBe(
+      'FAIL eggs: expected 1 calls, got 0 (rejected: todo_add {"title":"Eggs","list":"Groceries"})',
+    );
     expect(plain.lines[1]).toBe("calls: 0 ran, 0 corrected, 1 rejected");
     expect(plain.ok).toBe(false);
   });
@@ -158,7 +173,13 @@ describe("runEval", () => {
   it("scores the arguments the server ran, not the ones the model sent", async () => {
     const garden: CaseFileT = {
       today: "2026-03-02",
-      cases: [{ id: "garden", message: "What's left in the garden?", calls: [{ name: "todo_list", arguments: { list: "garden" }, reply: "..." }] }],
+      cases: [
+        {
+          id: "garden",
+          message: "What's left in the garden?",
+          calls: [{ name: "todo_list", arguments: { list: "garden" }, reply: "..." }],
+        },
+      ],
     };
     const script = () =>
       new ScriptedFetch().push(callMessage("c1", "todo_list", { "list\n": "garden" }), answerMessage("Two things."));
@@ -173,38 +194,59 @@ describe("runEval", () => {
   it("scores a call by title with the id it reached the backend with", async () => {
     const kettle: CaseFileT = {
       today: "2026-03-02",
-      cases: [{ id: "kettle", message: "Mark the kettle as done", calls: [{ name: "todo_done", arguments: { id: 5 }, reply: "..." }] }],
+      cases: [
+        {
+          id: "kettle",
+          message: "Mark the kettle as done",
+          calls: [{ name: "todo_done", arguments: { id: 5 }, reply: "..." }],
+        },
+      ],
     };
     const script = () =>
       new ScriptedFetch().push(callMessage("c1", "todo_done", { title: "kettle" }), answerMessage("Done."));
-    const lookup = await runEval(kettle, { baseUrl: "http://x/v1", model: "local", fetch: script().call, titleLookup: true });
+    const lookup = await runEval(kettle, {
+      baseUrl: "http://x/v1",
+      model: "local",
+      fetch: script().call,
+      titleLookup: true,
+    });
     expect(lookup.lines.slice(0, 2)).toEqual(["ok   kettle", "calls: 1 ran, 0 corrected, 0 rejected"]);
     const idsOnly = await runEval(kettle, { baseUrl: "http://x/v1", model: "local", fetch: script().call });
     expect(idsOnly.lines[0]).toBe('FAIL kettle: expected 1 calls, got 0 (rejected: todo_done {"title":"kettle"})');
   });
 
   it("model mode serves the variant tools the options ask for", async () => {
-    const bodies: { tools: { function: { name: string; parameters: { properties: Record<string, object> } } }[] }[] = [];
+    const bodies: { tools: { function: { name: string; parameters: { properties: Record<string, object> } } }[] }[] =
+      [];
     const capture = (async (_url: string | URL | Request, init?: RequestInit) => {
       bodies.push(JSON.parse(String(init?.body)));
       return new Response(JSON.stringify(answerMessage("ok")), { status: 200 });
     }) as typeof fetch;
     const one: CaseFileT = { today: "2026-03-02", cases: [{ id: "a", message: "hi", calls: [] }] };
-    await runEval(one, { baseUrl: "http://x/v1", model: "local", fetch: capture, extraTools: true, noDescriptions: true });
+    await runEval(one, {
+      baseUrl: "http://x/v1",
+      model: "local",
+      fetch: capture,
+      extraTools: true,
+      noDescriptions: true,
+    });
     expect(bodies[0].tools).toHaveLength(11);
     const add = bodies[0].tools.find((t) => t.function.name === "todo_add")!;
     expect(add.function.parameters.properties.title).toEqual({ type: "string" });
   });
 
   it("model mode serves the hints the options ask for", async () => {
-    const bodies: { tools: { function: { name: string; parameters: { properties: Record<string, { description?: string }> } } }[] }[] = [];
+    const bodies: {
+      tools: { function: { name: string; parameters: { properties: Record<string, { description?: string }> } } }[];
+    }[] = [];
     const capture = (async (_url: string | URL | Request, init?: RequestInit) => {
       bodies.push(JSON.parse(String(init?.body)));
       return new Response(JSON.stringify(answerMessage("ok")), { status: 200 });
     }) as typeof fetch;
     const one: CaseFileT = { today: "2026-03-02", cases: [{ id: "a", message: "hi", calls: [] }] };
     await runEval(one, { baseUrl: "http://x/v1", model: "local", fetch: capture, titleHint: true, idHint: true });
-    const tool = (name: string) => bodies[0].tools.find((t) => t.function.name === name)!.function.parameters.properties;
+    const tool = (name: string) =>
+      bodies[0].tools.find((t) => t.function.name === name)!.function.parameters.properties;
     expect(tool("todo_add").title.description).toBe(TITLE_HINT);
     expect(tool("todo_delete").id.description).toBe(ID_HINT);
   });
@@ -214,7 +256,10 @@ describe("runEval", () => {
       today: "2026-03-02",
       cases: [{ id: "soap", message: "Put soap on the school list", calls: [], unscored: true }],
     };
-    const f = new ScriptedFetch().push(callMessage("c1", "todo_add", { title: "Soap", list: "home" }), answerMessage("Added soap."));
+    const f = new ScriptedFetch().push(
+      callMessage("c1", "todo_add", { title: "Soap", list: "home" }),
+      answerMessage("Added soap."),
+    );
     const { lines, ok } = await runEval(file, { baseUrl: "http://x/v1", model: "local", fetch: f.call });
     expect(lines).toEqual([
       '---- soap: todo_add {"title":"Soap","list":"home"} | answer: Added soap.',
@@ -230,7 +275,10 @@ describe("runEval", () => {
     expect(files.length).toBeGreaterThanOrEqual(3);
     for (const name of files) {
       const { lines, ok } = await runEval(loadCases(`eval/${name}`));
-      expect(lines.filter((l) => l.startsWith("FAIL")), name).toEqual([]);
+      expect(
+        lines.filter((l) => l.startsWith("FAIL")),
+        name,
+      ).toEqual([]);
       expect(ok, name).toBe(true);
     }
   });

@@ -112,9 +112,7 @@ describe("tools/call", () => {
     try {
       const res = await client.callTool({ name: "todo_finish" });
       expect(res.isError).toBe(true);
-      expect(res.content).toEqual([
-        { type: "text", text: "Unknown tool 'todo_finish'. Tools: todo_add, todo_list." },
-      ]);
+      expect(res.content).toEqual([{ type: "text", text: "Unknown tool 'todo_finish'. Tools: todo_add, todo_list." }]);
     } finally {
       await client.close();
       await server.close();
@@ -126,9 +124,7 @@ describe("tools/call", () => {
     try {
       const res = await client.callTool({ name: "todo_list", arguments: { list: "office" } });
       expect(res.isError).toBe(true);
-      expect(res.content).toEqual([
-        { type: "text", text: "Argument 'list' must be one of: home, shopping, garden." },
-      ]);
+      expect(res.content).toEqual([{ type: "text", text: "Argument 'list' must be one of: home, shopping, garden." }]);
     } finally {
       await client.close();
       await server.close();
@@ -159,9 +155,7 @@ describe("tools/call", () => {
           CallToolResultSchema,
         );
         expect(res.isError).toBe(true);
-        expect(res.content).toEqual([
-          { type: "text", text: "Invalid arguments: expected a JSON object." },
-        ]);
+        expect(res.content).toEqual([{ type: "text", text: "Invalid arguments: expected a JSON object." }]);
       }
     } finally {
       await client.close();
@@ -187,9 +181,7 @@ describe("tools/call", () => {
     try {
       const res = await client.callTool({ name: "todo_add", arguments: { title: "Blow" } });
       expect(res.isError).toBe(true);
-      expect(res.content).toEqual([
-        { type: "text", text: "The tool 'todo_add' failed with an internal error." },
-      ]);
+      expect(res.content).toEqual([{ type: "text", text: "The tool 'todo_add' failed with an internal error." }]);
       expect(errSpy).toHaveBeenCalledTimes(1);
       const line = String(errSpy.mock.calls[0][0]);
       expect(line).not.toContain("secret internal failure 42");
@@ -198,7 +190,7 @@ describe("tools/call", () => {
       await client.close();
       await server.close();
     }
-  }, );
+  });
 });
 
 describe("createServer", () => {
@@ -210,16 +202,12 @@ describe("createServer", () => {
       ],
       call: () => "ok",
     };
-    expect(() => createServer(backend, { name: "demo", version: "0.1.0" })).toThrow(
-      "Duplicate tool 'a'.",
-    );
+    expect(() => createServer(backend, { name: "demo", version: "0.1.0" })).toThrow("Duplicate tool 'a'.");
   });
 
   it("throws on a non-flat tool", () => {
     const backend: ToolBackend = {
-      tools: () => [
-        { name: "x", description: "x", parameters: Type.Object({ tags: Type.Array(Type.String()) }) },
-      ],
+      tools: () => [{ name: "x", description: "x", parameters: Type.Object({ tags: Type.Array(Type.String()) }) }],
       call: () => "ok",
     };
     expect(() => createServer(backend, { name: "demo", version: "0.1.0" })).toThrow();

@@ -69,8 +69,7 @@ export function matchCalls(
     if (expected[i].name !== remaining[i].name)
       mismatches.push(`call ${i + 1}: expected ${expected[i].name}, got ${remaining[i].name}`);
     for (const [arg, value] of Object.entries(e)) {
-      if (!(arg in a))
-        mismatches.push(`call ${i + 1}: argument '${arg}' expected ${shown(value)}, got <absent>`);
+      if (!(arg in a)) mismatches.push(`call ${i + 1}: argument '${arg}' expected ${shown(value)}, got <absent>`);
       else if (dayKey(value, today) !== dayKey(a[arg], today))
         mismatches.push(`call ${i + 1}: argument '${arg}' expected ${shown(value)}, got ${shown(a[arg])}`);
     }

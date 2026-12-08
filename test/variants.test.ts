@@ -13,7 +13,8 @@ import {
 import { ToolError } from "../src/tools.ts";
 
 const DEMO = ["todo_add", "todo_list", "todo_done", "todo_delete", "todo_search"];
-const props = (t: ToolDef) => (t.parameters as unknown as { properties: Record<string, Record<string, unknown>> }).properties;
+const props = (t: ToolDef) =>
+  (t.parameters as unknown as { properties: Record<string, Record<string, unknown>> }).properties;
 
 describe("withoutDescriptions", () => {
   const backend = withoutDescriptions(createDemoBackend("2026-03-02"));
@@ -69,7 +70,11 @@ describe("HISTORY", () => {
 
 describe("withTitleLookup", () => {
   const fresh = () => withTitleLookup(createDemoBackend("2026-03-02"));
-  const byName = Object.fromEntries(fresh().tools().map((t) => [t.name, t]));
+  const byName = Object.fromEntries(
+    fresh()
+      .tools()
+      .map((t) => [t.name, t]),
+  );
 
   it("lets todo_done and todo_delete take an id or a title, both optional", () => {
     for (const name of ["todo_done", "todo_delete"]) {
@@ -110,7 +115,9 @@ describe("withTitleLookup", () => {
     expect(await error("todo_done", { title: "the" })).toBe(
       "3 todos match 'the': #3 'Fix the gate latch', #4 'Prune the apple tree', #5 'Descale the kettle'. Call todo_done with one id.",
     );
-    expect(await error("todo_delete", { title: "fence" })).toBe("No todo matches 'fence'. Use todo_list to see the todos.");
+    expect(await error("todo_delete", { title: "fence" })).toBe(
+      "No todo matches 'fence'. Use todo_list to see the todos.",
+    );
     expect(await error("todo_done", {})).toBe("todo_done needs an id or a title.");
   });
 });

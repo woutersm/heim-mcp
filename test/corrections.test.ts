@@ -3,8 +3,13 @@ import { createDemoBackend, prepareArguments, type ToolDef } from "../src/index.
 import { describeCorrections } from "../src/eval/corrections.ts";
 import { plainArguments } from "../src/eval/plain.ts";
 
-const tools = Object.fromEntries(createDemoBackend("2026-03-02").tools().map((t) => [t.name, t])) as Record<string, ToolDef>;
-const heim = (tool: ToolDef, raw: Record<string, unknown>) => describeCorrections(tool, raw, prepareArguments(tool, raw));
+const tools = Object.fromEntries(
+  createDemoBackend("2026-03-02")
+    .tools()
+    .map((t) => [t.name, t]),
+) as Record<string, ToolDef>;
+const heim = (tool: ToolDef, raw: Record<string, unknown>) =>
+  describeCorrections(tool, raw, prepareArguments(tool, raw));
 
 describe("describeCorrections", () => {
   it("is empty for a call sent exactly as the schema asks", () => {

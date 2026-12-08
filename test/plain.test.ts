@@ -3,7 +3,11 @@ import { createDemoBackend, connect, ToolError, type ToolDef } from "../src/inde
 import { plainArguments, plainCall } from "../src/eval/plain.ts";
 
 const backend = () => createDemoBackend("2026-03-02");
-const tools = Object.fromEntries(backend().tools().map((t) => [t.name, t])) as Record<string, ToolDef>;
+const tools = Object.fromEntries(
+  backend()
+    .tools()
+    .map((t) => [t.name, t]),
+) as Record<string, ToolDef>;
 
 function plainError(tool: ToolDef, raw: unknown): string {
   try {
@@ -17,7 +21,10 @@ function plainError(tool: ToolDef, raw: unknown): string {
 
 describe("plainArguments", () => {
   it("passes exact arguments through", () => {
-    expect(plainArguments(tools.todo_add, { title: "Eggs", list: "shopping" })).toEqual({ title: "Eggs", list: "shopping" });
+    expect(plainArguments(tools.todo_add, { title: "Eggs", list: "shopping" })).toEqual({
+      title: "Eggs",
+      list: "shopping",
+    });
   });
 
   it("drops unknown keys, as a zod object does", () => {
@@ -51,7 +58,7 @@ describe("plainArguments", () => {
   });
 
   it("rejects arguments that are not an object", () => {
-    expect(plainError(tools.todo_add, "{\"title\":\"Eggs\"}")).toBe(
+    expect(plainError(tools.todo_add, '{"title":"Eggs"}')).toBe(
       "Input validation error: Invalid arguments for tool todo_add: must be object",
     );
   });

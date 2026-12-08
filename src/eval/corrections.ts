@@ -26,7 +26,9 @@ export function describeCorrections(
     else if (tool.argAliases?.[name] !== undefined && tool.argAliases[name] in prepared) target = tool.argAliases[name];
     else target = preparedKeys.find((k) => k.toLowerCase() === name.toLowerCase());
     if (target === undefined) {
-      out.push(typeof value === "string" && value.trim() === "" ? `${label} ${shown(value)} dropped` : `${label} dropped`);
+      out.push(
+        typeof value === "string" && value.trim() === "" ? `${label} ${shown(value)} dropped` : `${label} dropped`,
+      );
       continue;
     }
     if (target !== key) out.push(`${label}→${target}`);

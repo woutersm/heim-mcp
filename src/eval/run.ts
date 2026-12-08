@@ -125,10 +125,7 @@ function line(c: EvalCase, r: CaseResult): string {
 }
 
 /** Runs every case; model mode when `model` is given, replay otherwise. */
-export async function runEval(
-  file: CaseFileT,
-  model?: ModelOptions,
-): Promise<{ lines: string[]; ok: boolean }> {
+export async function runEval(file: CaseFileT, model?: ModelOptions): Promise<{ lines: string[]; ok: boolean }> {
   const lines: string[] = [];
   let passed = 0;
   let skipped = 0;

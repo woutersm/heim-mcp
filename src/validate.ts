@@ -85,9 +85,7 @@ export function prepareCall(tool: ToolDef, raw: unknown): { args: Record<string,
   // Drop nulls before renaming so a null alias can never remove a real value.
   // No prototype: a key named `__proto__` is then an argument like any other.
   const obj: Record<string, unknown> = Object.create(null);
-  for (const [key, val] of Object.entries(
-    value === undefined ? {} : (value as Record<string, unknown>),
-  )) {
+  for (const [key, val] of Object.entries(value === undefined ? {} : (value as Record<string, unknown>))) {
     if (val !== null) obj[key] = val;
   }
 
@@ -141,7 +139,7 @@ export function prepareCall(tool: ToolDef, raw: unknown): { args: Record<string,
         const s = (v as string).trim();
         const aliases = tool.valueAliases?.[name];
         const hit = aliases ? Object.keys(aliases).find((a) => a.toLowerCase() === s.toLowerCase()) : undefined;
-        v = hit !== undefined ? aliases![hit] : enums.find((e) => e.toLowerCase() === s.toLowerCase()) ?? v;
+        v = hit !== undefined ? aliases![hit] : (enums.find((e) => e.toLowerCase() === s.toLowerCase()) ?? v);
       }
     }
 

@@ -45,7 +45,12 @@ const CASE: EvalCase = { id: "milk", message: "Put milk on the groceries", calls
 function toolCallMessage(name: string, argumentsJson: string): ChatResponse {
   return {
     choices: [
-      { message: { role: "assistant", tool_calls: [{ id: "call_1", type: "function", function: { name, arguments: argumentsJson } }] } },
+      {
+        message: {
+          role: "assistant",
+          tool_calls: [{ id: "call_1", type: "function", function: { name, arguments: argumentsJson } }],
+        },
+      },
     ],
   };
 }
@@ -86,7 +91,16 @@ describe("runModelCase", () => {
   it("works when the tool-call message has no content key", async () => {
     const client = await setup();
     const f = new ScriptedFetch()
-      .push({ choices: [{ message: { role: "assistant", tool_calls: [{ id: "call_2", type: "function", function: { name: "todo_list", arguments: "{}" } }] } }] })
+      .push({
+        choices: [
+          {
+            message: {
+              role: "assistant",
+              tool_calls: [{ id: "call_2", type: "function", function: { name: "todo_list", arguments: "{}" } }],
+            },
+          },
+        ],
+      })
       .push(answerMessage("There are items."));
     const result = await runModelCase(client, CASE, "2026-03-02", {
       baseUrl: "http://localhost:8080/v1",
@@ -104,9 +118,7 @@ describe("runModelCase", () => {
   it("sends back the invalid-arguments sentence and never calls a tool for unparseable JSON", async () => {
     const client = await setup();
     const before = await client.callTool({ name: "todo_list", arguments: {} });
-    const f = new ScriptedFetch()
-      .push(toolCallMessage("todo_add", "{not json"))
-      .push(answerMessage("Sorry."));
+    const f = new ScriptedFetch().push(toolCallMessage("todo_add", "{not json")).push(answerMessage("Sorry."));
     const result = await runModelCase(client, CASE, "2026-03-02", {
       baseUrl: "http://localhost:8080/v1",
       model: "local",
@@ -115,7 +127,7 @@ describe("runModelCase", () => {
     const after = await client.callTool({ name: "todo_list", arguments: {} });
     await client.close();
 
-    const text = (r: unknown) => ((r as { content: { text?: string }[] }).content[0]?.text ?? "");
+    const text = (r: unknown) => (r as { content: { text?: string }[] }).content[0]?.text ?? "";
     // The backend state is unchanged: no todo was added.
     expect(text(after)).toBe(text(before));
     // The recorded call keeps the parsed-{} arguments.
@@ -124,28 +136,33 @@ describe("runModelCase", () => {
     expect(second[3]).toEqual({ role: "tool", tool_call_id: "call_1", content: "Invalid arguments: not valid JSON." });
   });
 
-  it.each([["null"], ["[1]"]])("treats non-object JSON %s like unparseable JSON and never calls the tool", async (argumentsJson) => {
-    const client = await setup();
-    const before = await client.callTool({ name: "todo_list", arguments: {} });
-    const f = new ScriptedFetch()
-      .push(toolCallMessage("todo_add", argumentsJson))
-      .push(answerMessage("Sorry."));
-    const result = await runModelCase(client, CASE, "2026-03-02", {
-      baseUrl: "http://localhost:8080/v1",
-      model: "local",
-      fetch: f.call,
-    });
-    const after = await client.callTool({ name: "todo_list", arguments: {} });
-    await client.close();
+  it.each([["null"], ["[1]"]])(
+    "treats non-object JSON %s like unparseable JSON and never calls the tool",
+    async (argumentsJson) => {
+      const client = await setup();
+      const before = await client.callTool({ name: "todo_list", arguments: {} });
+      const f = new ScriptedFetch().push(toolCallMessage("todo_add", argumentsJson)).push(answerMessage("Sorry."));
+      const result = await runModelCase(client, CASE, "2026-03-02", {
+        baseUrl: "http://localhost:8080/v1",
+        model: "local",
+        fetch: f.call,
+      });
+      const after = await client.callTool({ name: "todo_list", arguments: {} });
+      await client.close();
 
-    const text = (r: unknown) => ((r as { content: { text?: string }[] }).content[0]?.text ?? "");
-    // The backend state is unchanged: no todo was added.
-    expect(text(after)).toBe(text(before));
-    // The recorded call keeps empty arguments.
-    expect(result.calls).toEqual([{ name: "todo_add", arguments: {} }]);
-    const second = f.requests[1].body.messages as { role: string; tool_call_id?: string; content?: string }[];
-    expect(second[3]).toEqual({ role: "tool", tool_call_id: "call_1", content: "Invalid arguments: expected a JSON object." });
-  });
+      const text = (r: unknown) => (r as { content: { text?: string }[] }).content[0]?.text ?? "";
+      // The backend state is unchanged: no todo was added.
+      expect(text(after)).toBe(text(before));
+      // The recorded call keeps empty arguments.
+      expect(result.calls).toEqual([{ name: "todo_add", arguments: {} }]);
+      const second = f.requests[1].body.messages as { role: string; tool_call_id?: string; content?: string }[];
+      expect(second[3]).toEqual({
+        role: "tool",
+        tool_call_id: "call_1",
+        content: "Invalid arguments: expected a JSON object.",
+      });
+    },
+  );
 
   it("stops after maxSteps requests when the model never stops calling", async () => {
     const client = await setup();
@@ -200,11 +217,21 @@ describe("runModelCase", () => {
     const messages = body.messages as { role: string; content?: string }[];
     expect(messages[0]).toEqual({
       role: "system",
-      content: "You manage a household todo list through tools. Today is 2026-03-02. Use the tools, then answer in one short sentence.",
+      content:
+        "You manage a household todo list through tools. Today is 2026-03-02. Use the tools, then answer in one short sentence.",
     });
     expect(messages[1]).toEqual({ role: "user", content: "Put milk on the groceries" });
-    const tools = body.tools as { type: string; function: { name: string; description?: string; parameters: unknown } }[];
-    expect(tools.map((t) => t.function.name)).toEqual(["todo_add", "todo_list", "todo_done", "todo_delete", "todo_search"]);
+    const tools = body.tools as {
+      type: string;
+      function: { name: string; description?: string; parameters: unknown };
+    }[];
+    expect(tools.map((t) => t.function.name)).toEqual([
+      "todo_add",
+      "todo_list",
+      "todo_done",
+      "todo_delete",
+      "todo_search",
+    ]);
     expect(tools.every((t) => t.type === "function")).toBe(true);
     expect(tools.every((t) => t.function.parameters !== undefined)).toBe(true);
   });

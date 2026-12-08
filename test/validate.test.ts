@@ -61,7 +61,10 @@ describe("prepareArguments", () => {
 
   it("renames an argAliases key", () => {
     expect(prepareArguments(todoAdd, { text: "Milk" })).toEqual({ title: "Milk" });
-    expect(prepareArguments(todoAdd, { title: "Milk", items: "groceries" })).toEqual({ title: "Milk", list: "shopping" });
+    expect(prepareArguments(todoAdd, { title: "Milk", items: "groceries" })).toEqual({
+      title: "Milk",
+      list: "shopping",
+    });
   });
 
   it("matches a key with a different case", () => {
@@ -92,9 +95,7 @@ describe("prepareArguments", () => {
     };
     expect(prepareArguments(t, { list: "Groceries" })).toEqual({ list: "shopping" });
     expect(prepareArguments(t, { list: "HOME" })).toEqual({ list: "home" });
-    expect(message(t, { list: "school" })).toBe(
-      "Argument 'list' must be one of: home, shopping, garden.",
-    );
+    expect(message(t, { list: "school" })).toBe("Argument 'list' must be one of: home, shopping, garden.");
   });
 
   it("coerces '3' to 3 for an integer", () => {
@@ -186,7 +187,10 @@ describe("prepareArguments", () => {
   });
 
   it("trims whitespace around argument names", () => {
-    expect(prepareArguments(todoAdd, { "title\n": "Milk", " list ": "garden" })).toEqual({ title: "Milk", list: "garden" });
+    expect(prepareArguments(todoAdd, { "title\n": "Milk", " list ": "garden" })).toEqual({
+      title: "Milk",
+      list: "garden",
+    });
     expect(prepareArguments(todoAdd, { " text": "Milk" })).toEqual({ title: "Milk" });
   });
 

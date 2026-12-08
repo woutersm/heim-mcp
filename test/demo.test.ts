@@ -17,7 +17,7 @@ async function connect(today: string = TODAY) {
 }
 
 function text(res: { content: unknown; isError?: boolean }): string {
-  return ((res.content as Array<{ type: string; text?: string }>)[0]).text as string;
+  return (res.content as Array<{ type: string; text?: string }>)[0].text as string;
 }
 
 async function call(client: Client, name: string, args?: Record<string, unknown>) {
@@ -42,9 +42,7 @@ describe("demo fixtures, through the MCP client", () => {
     try {
       const res = await call(client, "todo_list", { done: true });
       expect(res.isError).not.toBe(true);
-      expect(text(res)).toBe(
-        "#6 Replace hallway bulb (home) [done]\n#8 Coffee beans (shopping) [done]",
-      );
+      expect(text(res)).toBe("#6 Replace hallway bulb (home) [done]\n#8 Coffee beans (shopping) [done]");
     } finally {
       await client.close();
       await server.close();
