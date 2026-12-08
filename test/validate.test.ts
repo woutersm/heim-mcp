@@ -236,3 +236,19 @@ describe("number coercion", () => {
     expect(prepareArguments(todoDone, { id: " 3 " })).toEqual({ id: 3 });
   });
 });
+
+describe("argument names that are also Object.prototype members", () => {
+  it("names 'constructor' and 'toString' as they were sent", () => {
+    expect(prepareCall(todoAdd, { title: "Milk", constructor: "x", toString: "y" })).toEqual({
+      args: { title: "Milk" },
+      ignored: ["constructor", "toString"],
+    });
+  });
+
+  it("reports '__proto__' as an unknown argument and takes no value from it", () => {
+    expect(prepareCall(todoAdd, '{"title":"Milk","__proto__":{"list":"garden"}}')).toEqual({
+      args: { title: "Milk" },
+      ignored: ["__proto__"],
+    });
+  });
+});

@@ -83,7 +83,8 @@ export function prepareCall(tool: ToolDef, raw: unknown): { args: Record<string,
     throw new ToolError("Invalid arguments: expected a JSON object.");
   }
   // Drop nulls before renaming so a null alias can never remove a real value.
-  const obj: Record<string, unknown> = {};
+  // No prototype: a key named `__proto__` is then an argument like any other.
+  const obj: Record<string, unknown> = Object.create(null);
   for (const [key, val] of Object.entries(
     value === undefined ? {} : (value as Record<string, unknown>),
   )) {
@@ -97,16 +98,16 @@ export function prepareCall(tool: ToolDef, raw: unknown): { args: Record<string,
   // Rename: argAliases keys first, then every other key, so a real name
   // overwrites its alias in either order; the last write for a case-clash
   // wins. Unknown keys keep the order they were sent in.
-  const renamed: Record<string, unknown> = {};
+  const renamed: Record<string, unknown> = Object.create(null);
+  const aliasOf = (key: string) =>
+    tool.argAliases !== undefined && Object.hasOwn(tool.argAliases, key) ? tool.argAliases[key] : undefined;
   // Names are trimmed first: a model sometimes sends "list\n".
   for (const pass of [0, 1]) {
     for (const [rawKey, val] of Object.entries(obj)) {
       const key = rawKey.trim();
-      const isAlias = tool.argAliases?.[key] !== undefined;
-      if ((pass === 0) !== isAlias) continue;
-      let target: string | undefined = tool.argAliases?.[key];
-      if (target === undefined) target = lowerName.get(key.toLowerCase());
-      renamed[target ?? key] = val;
+      const alias = aliasOf(key);
+      if ((pass === 0) !== (alias !== undefined)) continue;
+      renamed[alias ?? lowerName.get(key.toLowerCase()) ?? key] = val;
     }
   }
 
