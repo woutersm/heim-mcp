@@ -9,9 +9,9 @@
   },
   "scripts": {
     "typecheck": "tsc --noEmit",
-    "lint": "oxlint src test",
-    "format": "oxfmt src test vitest.config.ts",
-    "format:check": "oxfmt --check src test vitest.config.ts",
+    "lint": "oxlint src test examples",
+    "format": "oxfmt src test examples vitest.config.ts",
+    "format:check": "oxfmt --check src test examples vitest.config.ts",
     "test": "vitest run",
     "build": "tsc -p tsconfig.build.json && node -e \"for (const f of ['demo', 'eval']) require('node:fs').chmodSync('dist/bin/' + f + '.js', 0o755)\""
   },
@@ -39,6 +39,7 @@
   },
   "files": [
     "dist",
-    "eval"
+    "eval",
+    "examples"
   ]
 }

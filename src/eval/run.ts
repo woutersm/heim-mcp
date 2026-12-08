@@ -3,6 +3,7 @@ import { matchCalls } from "./match.ts";
 import { runModelCase, type ModelOptions, type Usage } from "./model.ts";
 import { replayCase } from "./replay.ts";
 import { connect } from "./connect.ts";
+import type { BackendFactory } from "./backend.ts";
 import { plainCall } from "./plain.ts";
 import { describeCorrections } from "./corrections.ts";
 import { withExtraTools, withHints, withoutDescriptions, withTitleLookup } from "./variants.ts";
@@ -57,12 +58,17 @@ function recorded(backend: ToolBackend, log: ModelCall[]): ToolBackend {
 }
 
 /** Runs one case against a fresh backend; a thrown error becomes a FAIL, never stops the run. */
-async function runOne(c: EvalCase, today: string, model?: ModelOptions): Promise<CaseResult> {
+async function runOne(
+  c: EvalCase,
+  today: string,
+  model: ModelOptions | undefined,
+  makeBackend: BackendFactory,
+): Promise<CaseResult> {
   if (c.replay_only === true && model !== undefined) return { status: "skip" };
   // Scored are the calls that reach the todo tools (or the extra ones), with
   // the arguments they got: after the server's check, and after a title lookup.
   const reached: ModelCall[] = [];
-  let backend = createDemoBackend(today);
+  let backend = await makeBackend(today);
   if (model?.extraTools === true) backend = withExtraTools(backend);
   backend = recorded(backend, reached);
   if (model?.titleLookup === true) backend = withTitleLookup(backend);
@@ -144,11 +150,17 @@ function runsLine(c: EvalCase, results: CaseResult[]): string {
 }
 
 /**
- * Runs every case; model mode when `model` is given, replay otherwise. With
+ * Runs every case, each against a fresh backend from `makeBackend` (the demo's
+ * todo list by default); model mode when `model` is given, replay otherwise. With
  * `model.runs` above 1, every scored case runs that often, each run with its
  * number as the seed, and the summary gives the mean and range of the runs.
  */
-export async function runEval(file: CaseFileT, model?: ModelOptions): Promise<{ lines: string[]; ok: boolean }> {
+export async function runEval(
+  file: CaseFileT,
+  model?: ModelOptions,
+  makeBackend: BackendFactory = createDemoBackend,
+): Promise<{ lines: string[]; ok: boolean }> {
+  if (model !== undefined && file.system !== undefined) model = { system: file.system, ...model };
   const runs = model?.runs ?? 1;
   const lines: string[] = [];
   const passedPerRun: number[] = Array.from({ length: runs }, () => 0);
@@ -161,7 +173,7 @@ export async function runEval(file: CaseFileT, model?: ModelOptions): Promise<{ 
   for (const c of file.cases) {
     const results: CaseResult[] = [];
     for (let run = 1; run <= runs; run++) {
-      const r = await runOne(c, file.today, model && runs > 1 ? { ...model, seed: run } : model);
+      const r = await runOne(c, file.today, model && runs > 1 ? { ...model, seed: run } : model, makeBackend);
       results.push(r);
       if (r.status === "ok") passedPerRun[run - 1]++;
       ran += r.ran ?? 0;

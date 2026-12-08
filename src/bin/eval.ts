@@ -2,7 +2,8 @@
 import { parseArgs } from "node:util";
 
 import { loadCases } from "../eval/cases.ts";
-import { HELP, numberOption, OPTIONS } from "../eval/options.ts";
+import { loadBackend } from "../eval/backend.ts";
+import { checkBackendOptions, HELP, numberOption, OPTIONS } from "../eval/options.ts";
 import { runEval } from "../eval/run.ts";
 import type { ModelOptions } from "../eval/model.ts";
 
@@ -28,7 +29,10 @@ if (values.help) {
 let file;
 let runs;
 let temperature;
+let makeBackend;
 try {
+  checkBackendOptions(values);
+  if (values.backend !== undefined) makeBackend = await loadBackend(values.backend);
   file = loadCases(values.cases);
   runs = numberOption("runs", values.runs, { integer: true, min: 1 });
   temperature = numberOption("temperature", values.temperature, { min: 0 });
@@ -56,6 +60,6 @@ const model: ModelOptions | undefined = values.replay
       idHint: values["id-hint"],
     };
 
-const { lines, ok } = await runEval(file, model);
+const { lines, ok } = await runEval(file, model, makeBackend);
 for (const line of lines) console.log(line);
 process.exit(ok ? 0 : 1);

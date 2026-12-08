@@ -226,6 +226,40 @@ instead of an id.
 requests the tools cannot do; model mode prints what ran and the model's answer for each,
 without scoring them.
 
+### Eval your own tools
+
+`--backend` runs the same eval against your tools, in both modes. It takes a module whose
+default export makes a `ToolBackend`. heim-mcp-eval calls it once per case with the case
+file's date, so every case starts from the same state.
+
+```js
+// examples/stock/backend.js
+import Type from "typebox";
+import { ToolError } from "heim-mcp";
+
+export default function createBackend() {
+  const stock = new Map([["rice", 2]]);
+  return {
+    tools: () => [/* stock_set, stock_get */],
+    call(name, args) { /* returns the text the model reads */ },
+  };
+}
+```
+
+The case file's `system` is the system text for model mode, with `{today}` replaced by the
+date. Replay the shipped example in CI to hold your tools' replies and error sentences still:
+
+```sh
+npx heim-mcp-eval --replay --backend examples/stock/backend.js --cases examples/stock/cases.json
+```
+
+Drop `--replay` and add `--base-url` and `--model` to score a model on them. `--plain`,
+`--runs`, `--no-descriptions`, `--extra-tools` and `--history` work with any backend. The four
+tool-design options rewrite the demo's todo tools, so heim-mcp-eval refuses them with
+`--backend`. `runEval(file, model, makeBackend)` does the same from your own test suite.
+
+### Results
+
 The demo has 23 cases: 17 are scored in model mode and 6 are `replay_only`. Replay passes
 23 of 23. Model mode, with and without `--plain`, thinking off, on oMLX 0.7.3 on an Apple
 M4 Pro:

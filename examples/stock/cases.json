@@ -1,0 +1,35 @@
+{
+  "today": "2026-03-02",
+  "system": "You keep a pantry stock list through tools. Today is {today}. Use the tools, then answer in one short sentence.",
+  "cases": [
+    {
+      "id": "set-with-aliases-and-a-string-count",
+      "message": "We have 3 bags of flour now",
+      "calls": [
+        {
+          "name": "stock_set",
+          "arguments": { "name": "Flour", "amount": "3" },
+          "reply": "flour: 3 in the pantry."
+        }
+      ]
+    },
+    {
+      "id": "get-a-known-item",
+      "message": "How much rice is left?",
+      "calls": [{ "name": "stock_get", "arguments": { "item": "rice" }, "reply": "rice: 2 in the pantry." }]
+    },
+    {
+      "id": "get-an-item-nobody-recorded",
+      "message": "How much flour is left?",
+      "replay_only": true,
+      "calls": [
+        {
+          "name": "stock_get",
+          "arguments": { "item": "flour" },
+          "reply": "Nothing recorded for 'flour'. Use stock_set to record it.",
+          "error": true
+        }
+      ]
+    }
+  ]
+}

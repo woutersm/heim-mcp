@@ -19,6 +19,7 @@ const EvalCase = Type.Object({
 
 export const CaseFile = Type.Object({
   today: Type.String(),
+  system: Type.Optional(Type.String()),
   cases: Type.Array(EvalCase),
 });
 
@@ -36,7 +37,12 @@ export type EvalCase = {
   /** Model mode prints what ran and the model's answer, and leaves the case out of the score. */
   unscored?: boolean;
 };
-export type CaseFileT = { today: string; cases: EvalCase[] };
+export type CaseFileT = {
+  today: string;
+  /** Model mode's system text, with `{today}` replaced by the date; the demo's when absent. */
+  system?: string;
+  cases: EvalCase[];
+};
 
 /**
  * Reads and checks a case file. A file that fails the schema throws

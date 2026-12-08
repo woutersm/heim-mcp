@@ -21,6 +21,8 @@ export type ModelOptions = {
   maxSteps?: number;
   /** How long one request may take before the case fails; 300000 (five minutes) by default. */
   timeoutMs?: number;
+  /** The system text, with `{today}` replaced by the date; the demo's household text by default. */
+  system?: string;
   /** Sent as `temperature`; 0 by default. */
   temperature?: number;
   /** Sent as `seed` when set. `runEval` sets it to the run's number when there are several runs. */
@@ -70,7 +72,7 @@ export async function runModelCase(
   }));
 
   const messages: ChatMessage[] = [
-    { role: "system", content: SYSTEM(today) },
+    { role: "system", content: opts.system?.replaceAll("{today}", today) ?? SYSTEM(today) },
     ...(opts.history === true ? HISTORY : []),
     { role: "user", content: c.message },
   ];

@@ -4,6 +4,7 @@ import { fileURLToPath } from "node:url";
 export const OPTIONS = {
   help: { type: "boolean", short: "h", default: false },
   replay: { type: "boolean", default: false },
+  backend: { type: "string" },
   cases: {
     type: "string",
     default: fileURLToPath(new URL("../../eval/demo-cases.json", import.meta.url)),
@@ -31,12 +32,23 @@ export function numberOption(name: string, value: string, rule: { integer?: bool
   return n;
 }
 
+const DEMO_ONLY = ["title-hint", "title-example", "id-hint", "title-lookup"];
+
+/** Throws when `--backend` comes with an option that rewrites the demo's todo tools. */
+export function checkBackendOptions(values: Record<string, unknown>): void {
+  if (values.backend === undefined) return;
+  for (const name of DEMO_ONLY)
+    if (values[name] === true)
+      throw new Error(`--${name} changes the demo's todo tools and cannot be used with --backend.`);
+}
+
 /** What `heim-mcp-eval --help` prints. */
-export const HELP = `Usage: heim-mcp-eval --replay [--cases <file>]
+export const HELP = `Usage: heim-mcp-eval --replay [--cases <file>] [--backend <module>]
        heim-mcp-eval --base-url <url> --model <name> [options]
 
-Runs eval cases against the demo todo tools. Exits 0 when every scored case
-passes, 1 when one fails, 2 when the command line or the case file is wrong.
+Runs eval cases against the demo todo tools, or against your own. Exits 0
+when every scored case passes, 1 when one fails, and 2 when the command
+line, the case file or the backend module is wrong.
 
   --help, -h
       Print this text.
@@ -44,6 +56,10 @@ passes, 1 when one fails, 2 when the command line or the case file is wrong.
       Replay each case's calls and compare each reply. Needs no model.
   --cases <file>
       The case file. Default: eval/demo-cases.json of this package.
+  --backend <module>
+      Your own tools: a module whose default export is a function that
+      takes the case file's date and returns a ToolBackend. It is called
+      once per case. Default: the demo todo list.
 
 Model mode, without --replay:
 
@@ -71,6 +87,9 @@ Model mode, what the model sees:
       Add six household tools, eleven in all.
   --history
       Put twelve earlier turns of chat before each message.
+
+Model mode, the demo's tool designs (not with --backend):
+
   --title-hint
       Describe todo_add's title as the item only.
   --title-example

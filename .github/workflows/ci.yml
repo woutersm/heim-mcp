@@ -26,3 +26,4 @@ jobs:
       - run: npm test
       - run: npm run build
       - run: node dist/bin/eval.js --replay
+      - run: node dist/bin/eval.js --replay --backend examples/stock/backend.js --cases examples/stock/cases.json
