@@ -16,18 +16,18 @@ Every export of `heim-mcp` (see `src/index.ts`):
 - `assertFlat(tool: ToolDef): void` — throws a plain `Error` when any property is not a string, integer, number, boolean, or string enum.
 - `createServer(backend: ToolBackend, info: { name: string; version: string }): Server` — the MCP `Server`; a duplicate tool name or a non-flat tool throws at startup.
 - `serveStdio(backend: ToolBackend, info: { name: string; version: string }): Promise<void>` — `createServer` connected to stdio.
-- `createDemoBackend(today: string): ToolBackend` — the in-memory household todo list with its fixture data.
+- `createDemoBackend(today?: string): ToolBackend` — the in-memory household todo list with its fixture data; without `today` it uses the machine's local date.
 - `FIXTURES` — the eight invented todos seeded into the demo.
 - `FixtureTodo` (type) — `{ id: number; title: string; list: "home" | "shopping" | "garden"; due: string | null; done: boolean }`.
 - `loadCases(path: string): CaseFileT` — reads and checks a case file; a bad file or duplicate id throws `Error("<path>: ...")`.
 - `CaseFileT` (type) — `{ today: string; cases: EvalCase[] }`.
-- `EvalCase` (type) — `{ id: string; message: string; calls: EvalCall[]; replay_only?: boolean }`.
+- `EvalCase` (type) — `{ id: string; message: string; calls: EvalCall[]; replay_only?: boolean; unscored?: boolean }`.
 - `EvalCall` (type) — `{ name: string; arguments: Record<string, unknown>; reply: string; error?: boolean }`.
-- `connect(backend: ToolBackend): Promise<Client>` — an MCP `Client` joined to `createServer(backend, ...)` over the SDK's in-memory transport.
+- `connect(backend: ToolBackend, prepare?: PrepareCall): Promise<Client>` — an MCP `Client` joined to a server for `backend` over the SDK's in-memory transport; `prepare` replaces heim-mcp's argument check, and closing the client closes the server.
 - `replayCase(backend: ToolBackend, c: EvalCase): Promise<string[]>` — runs a case through the demo server; returns one line per mismatch, empty when the case is golden.
 - `runModelCase(client: Client, c: EvalCase, today: string, opts: ModelOptions): Promise<{ calls: { name: string; arguments: Record<string, unknown> }[]; answer: string }>` — drives a case through any OpenAI-compatible endpoint.
-- `ModelOptions` (type) — `{ baseUrl: string; model: string; apiKey?: string; fetch: typeof fetch; maxSteps?: number }`.
-- `matchCalls(expected: EvalCall[], actual: { name: string; arguments: Record<string, unknown> }[], tools: readonly ToolDef[]): string[]` — the call comparison. Both sides first go through `prepareArguments` for the tool of that name (so a call written with aliases and alias values matches a strict call; a tool whose name is missing, or whose arguments fail normalisation, is compared as written); an extra actual call of a read-only tool that no expected call names is ignored; then values are compared as trimmed, lowercased strings.
+- `ModelOptions` (type) — `{ baseUrl: string; model: string; apiKey?: string; fetch: typeof fetch; maxSteps?: number; timeoutMs?: number; plain?: boolean; reasoningEffort?: string; history?: boolean; noDescriptions?: boolean; extraTools?: boolean; titleLookup?: boolean; titleHint?: boolean; titleExample?: boolean; idHint?: boolean }`; `maxSteps` defaults to 6 and `timeoutMs` to 300000. `runModelCase` reads `history`, `reasoningEffort`, `maxSteps` and `timeoutMs`; the other flags are read by the `heim-mcp-eval` bin.
+- `matchCalls(expected: EvalCall[], actual: { name: string; arguments: Record<string, unknown> }[], tools: readonly ToolDef[], today?: string): string[]` — the call comparison; with `today`, "today" and "tomorrow" match their dates. Both sides first go through `prepareArguments` for the tool of that name (so a call written with aliases and alias values matches a strict call; a tool whose name is missing, or whose arguments fail normalisation, is compared as written); an extra actual call of a read-only tool that no expected call names is ignored; then values are compared as trimmed, lowercased strings.
 
 ## Rules
 
