@@ -1,33 +1,36 @@
 #!/usr/bin/env node
 import { parseArgs } from "node:util";
-import { fileURLToPath } from "node:url";
 
 import { loadCases } from "../eval/cases.ts";
+import { HELP, OPTIONS } from "../eval/options.ts";
 import { runEval } from "../eval/run.ts";
 import type { ModelOptions } from "../eval/model.ts";
 
-const { values } = parseArgs({
-  options: {
-    replay: { type: "boolean", default: false },
-    plain: { type: "boolean", default: false },
-    "reasoning-effort": { type: "string" },
-    "no-descriptions": { type: "boolean", default: false },
-    "extra-tools": { type: "boolean", default: false },
-    history: { type: "boolean", default: false },
-    "title-lookup": { type: "boolean", default: false },
-    "title-hint": { type: "boolean", default: false },
-    "title-example": { type: "boolean", default: false },
-    "id-hint": { type: "boolean", default: false },
-    "base-url": { type: "string", default: "http://localhost:8080/v1" },
-    model: { type: "string", default: "local" },
-    cases: {
-      type: "string",
-      default: fileURLToPath(new URL("../../eval/demo-cases.json", import.meta.url)),
-    },
-  },
-});
+/** Prints why the command cannot run, then exits with 2. */
+function usageError(e: unknown): never {
+  console.error(e instanceof Error ? e.message : String(e));
+  console.error("Run heim-mcp-eval --help for the options.");
+  process.exit(2);
+}
 
-const file = loadCases(values.cases);
+let values;
+try {
+  values = parseArgs({ options: OPTIONS }).values;
+} catch (e) {
+  usageError(e);
+}
+
+if (values.help) {
+  console.log(HELP);
+  process.exit(0);
+}
+
+let file;
+try {
+  file = loadCases(values.cases);
+} catch (e) {
+  usageError(e);
+}
 
 const model: ModelOptions | undefined = values.replay
   ? undefined
