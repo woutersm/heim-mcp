@@ -194,7 +194,3 @@ leaves room for a large model's slow answers; `timeoutMs` exists for the test.
   Before, the SDK sent the error's message to the client as a JSON-RPC error.
 - `npm run build` sets the executable bit on `dist/bin/*.js`. `tsc` does not, so
   `npx heim-mcp-eval` failed with `Permission denied` after `dist/` was deleted and rebuilt.
-- Not changed: `@modelcontextprotocol/sdk` 1.30.1, `zod` 4.6.5 and `vitest` 5.0.2 have
-  `npm audit` advisories. The SDK's concern HTTP transports, OAuth and experimental tasks;
-  heim-mcp uses none of them. The owner names dependency versions, so the pins stay until
-  the owner names new ones.
