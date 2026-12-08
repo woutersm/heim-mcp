@@ -3,7 +3,7 @@ import Type from "typebox";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js";
 import { CallToolResultSchema } from "@modelcontextprotocol/sdk/types.js";
-import { createServer } from "../src/server.ts";
+import { createServer, serveTools } from "../src/server.ts";
 import { ToolError, type ToolBackend, type ToolDef } from "../src/index.ts";
 
 const todoAdd: ToolDef = {
@@ -223,5 +223,27 @@ describe("createServer", () => {
       call: () => "ok",
     };
     expect(() => createServer(backend, { name: "demo", version: "0.1.0" })).toThrow();
+  });
+});
+
+describe("an argument check that throws something other than ToolError", () => {
+  it("answers with the internal-error sentence, not a JSON-RPC error", async () => {
+    const errSpy = vi.spyOn(console, "error").mockImplementation(() => {});
+    const [clientSide, serverSide] = InMemoryTransport.createLinkedPair();
+    const server = serveTools(makeBackend(), { name: "t", version: "0.0.0" }, () => {
+      throw new TypeError("secret check failure 7");
+    });
+    await server.connect(serverSide);
+    const client = new Client({ name: "c", version: "0.0.0" });
+    await client.connect(clientSide);
+    try {
+      const res = await client.callTool({ name: "todo_add", arguments: { title: "Milk" } });
+      expect(res.isError).toBe(true);
+      expect(res.content).toEqual([{ type: "text", text: "The tool 'todo_add' failed with an internal error." }]);
+      expect(String(errSpy.mock.calls[0][0])).toBe("[heim-mcp] todo_add failed: TypeError");
+    } finally {
+      await client.close();
+      await server.close();
+    }
   });
 });

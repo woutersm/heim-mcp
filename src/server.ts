@@ -67,14 +67,8 @@ export function serveTools(
       if (tool === undefined) {
         return fail(`Unknown tool '${name}'. Tools: ${tools.map((t) => t.name).join(", ")}.`);
       }
-      let prepared: { args: Record<string, unknown>; ignored: string[] };
       try {
-        prepared = prepare(tool, req.params.arguments);
-      } catch (e) {
-        if (e instanceof ToolError) return fail(e.message);
-        throw e;
-      }
-      try {
+        const prepared = prepare(tool, req.params.arguments);
         let text = await backend.call(name, prepared.args);
         if (prepared.ignored.length > 0) {
           const names = Object.keys((tool.parameters as unknown as { properties: object }).properties);
